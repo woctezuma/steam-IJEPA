@@ -6,6 +6,54 @@ Image similarity is assessed by the cosine similarity between image features enc
 
 ![Similar vertical banners][wiki-cover]
 
+## Installation
+
+```bash
+pip install -e ".[dev]"
+```
+
+## Usage
+
+### Download banners
+
+```bash
+python scripts/fetch_banners.py --app-ids 730 570 440 --output-dir data/banners
+```
+
+### Run the demo
+
+```bash
+steam-ijepa-demo --query 730 --k 5
+```
+
+Or programmatically:
+
+```python
+from steam_ijepa import IJEPAEncoder, SteamBannerFetcher, cosine_similarity_matrix, top_k_matches
+
+fetcher = SteamBannerFetcher()
+games = fetcher.fetch_games([730, 570, 440])
+paths = [fetcher.download_banner(g.app_id, "data/banners") for g in games]
+
+encoder = IJEPAEncoder()
+features = encoder.encode_images(paths)
+similarity = cosine_similarity_matrix(features)
+
+matches = top_k_matches(similarity, query_index=0, k=3)
+```
+
+### Notebook
+
+See [notebooks/demo.ipynb](notebooks/demo.ipynb) for an interactive demo.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+ruff check src tests
+pytest -v
+```
+
 ## References
 
 -   Meta AI's I-JEPA:
@@ -20,5 +68,3 @@ Image similarity is assessed by the cosine similarity between image features enc
 [fb-ijepa-blog]: <https://ai.meta.com/blog/yann-lecun-ai-model-i-jepa/>
 [fb-ijepa-code]: <https://github.com/facebookresearch/ijepa>
 [fb-ijepa-paper]: <https://arxiv.org/abs/2301.08243>
-
-[colab-badge]: <https://colab.research.google.com/assets/colab-badge.svg>
