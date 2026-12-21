@@ -11,6 +11,11 @@ import requests
 STEAM_CDN_BASE = "https://shared.akamai.steamstatic.com/store_item_assets/steam"
 APP_DETAILS_URL = "https://store.steampowered.com/api/appdetails"
 
+BANNER_PATHS = {
+    "vertical": "library_600x900.jpg",
+    "header": "header.jpg",
+}
+
 
 @dataclass
 class GameInfo:
@@ -22,10 +27,18 @@ class GameInfo:
 class SteamBannerFetcher:
     """Fetch game metadata and banner (header) images from the Steam Store."""
 
-    def __init__(self, session: requests.Session | None = None, request_delay: float = 0.5):
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        request_delay: float = 0.5,
+        banner_type: str = "vertical",
+    ):
+        if banner_type not in BANNER_PATHS:
+            raise ValueError(f"Unknown banner_type {banner_type!r}; choose from {sorted(BANNER_PATHS)}")
         self.session = session or requests.Session()
         self.session.headers.update({"User-Agent": "steam-ijepa/0.1"})
         self.request_delay = request_delay
+        self.banner_type = banner_type
 
     def get_game_info(self, app_id: int) -> GameInfo:
         """Fetch name and header image URL for a Steam app."""
@@ -43,17 +56,27 @@ class SteamBannerFetcher:
             header_image_url=basic["header_image"],
         )
 
-    def get_banner_url(self, app_id: int) -> str:
-        """Return the CDN URL of the vertical capsule banner for an app."""
-        return f"{STEAM_CDN_BASE}/apps/{app_id}/library_600x900.jpg"
+    def get_banner_url(self, app_id: int, banner_type: str | None = None) -> str:
+        """Return the CDN URL of an app's banner for the given banner type."""
+        banner_type = banner_type or self.banner_type
+        if banner_type not in BANNER_PATHS:
+            raise ValueError(f"Unknown banner_type {banner_type!r}; choose from {sorted(BANNER_PATHS)}")
+        return f"{STEAM_CDN_BASE}/apps/{app_id}/{BANNER_PATHS[banner_type]}"
 
-    def download_banner(self, app_id: int, output_dir: str, overwrite: bool = False) -> str:
+    def download_banner(
+        self,
+        app_id: int,
+        output_dir: str,
+        overwrite: bool = False,
+        banner_type: str | None = None,
+    ) -> str:
         """Download the banner image for an app and return the local file path."""
+        banner_type = banner_type or self.banner_type
         os.makedirs(output_dir, exist_ok=True)
-        path = os.path.join(output_dir, f"{app_id}.jpg")
+        path = os.path.join(output_dir, f"{app_id}_{banner_type}.jpg")
         if os.path.exists(path) and not overwrite:
             return path
-        url = self.get_banner_url(app_id)
+        url = self.get_banner_url(app_id, banner_type)
         response = self.session.get(url, timeout=60)
         response.raise_for_status()
         with open(path, "wb") as f:
